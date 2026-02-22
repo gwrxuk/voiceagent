@@ -1,0 +1,28 @@
+services:
+  # Streaming ASR - Vosk WebSocket server
+  asr:
+    image: alphacep/kaldi-en:latest
+    platform: linux/amd64
+    ports:
+      - "2700:2700"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('localhost', 2700), timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s  # ASR model loads ~2GB; longer under emulation on ARM
+
+  # Orchestrator: IVR logic + TTS + WebSocket API
+  voiceagent:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ASR_WS_URL=ws://asr:2700
+      - LOG_LEVEL=info
+    depends_on:
+      asr:
+        condition: service_healthy
+    # Optional: mount custom Piper voices
+    # volumes:
+    #   - ./models/piper:/app/models/piper
